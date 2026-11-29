@@ -56,24 +56,24 @@ The project's `UART_CLK` is **50 MHz** (top.sv: `#10` toggle → 20 ns period).
 ## 4. Architecture
 
 ```text
-                       +--------------------------------------+
-  I_BRG_DIV[15:0] ───▶ │  shadow divisor div_val (P_DIV_RST)  │
-  I_BRG_WR_EN     ───▶ │  load when WEN && DIV != 0           │
-                       +------------------+-------------------+
+                      +--------------------------------------+
+  I_BRG_DIV[15:0] ──> │  shadow divisor div_val (P_DIV_RST)  │
+  I_BRG_WR_EN     ──> │  load when WEN && DIV != 0           │
+                      +-------------------+------------------+
                                           | div_val
                                           v
-                       +--------------------------------------+
-  I_CLK ─────────────▶ │  main counter cnt [15:0]             │──▶ O_TICK_16X
-  I_RST_N ──────────▶  │  restart: cnt <= 0                   │
-  I_ENABLE ─────────▶  │  enable=0: reset counters           │
-                       +------------------+-------------------+
+                       +-------------------------------------+
+  I_CLK ────────────> │  main counter cnt [15:0]             │──> O_TICK_16X
+  I_RST_N ──────────>  │  restart: cnt <= 0                  │
+  I_ENABLE ─────────>  │  enable=0: reset counters           │
+                       +------------------+------------------+
                                           | O_TICK_16X
                                           v
-                       +--------------------------------------+
-                       │  phase counter os_cnt [3:0] (0..15)  │──▶ O_TICK_1X
-                       │  os_cnt==15: tick_1x, os_cnt <= 0    │
-                       │  restart: os_cnt <= 0                │
-                       +--------------------------------------+
+                       +-------------------------------------+
+                       │  phase counter os_cnt [3:0] (0..15) │──> O_TICK_1X
+                       │  os_cnt==15: tick_1x, os_cnt <= 0   │
+                       │  restart: os_cnt <= 0               │
+                       +-------------------------------------+
 ```
 
 ### 4.1 Shadow divisor

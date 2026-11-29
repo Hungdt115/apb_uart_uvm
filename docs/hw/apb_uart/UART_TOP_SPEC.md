@@ -30,26 +30,7 @@ This page is the specification of the top module. Every submodule has its own sp
 
 ## 3. Block Diagram
 
-```text
-                          ┌────────────────────────────────────────────────────────┐
-                          │                        apb_dut                         │
-                          │                                                        │
-   S_PSEL, S_PENABLE ────▶│  ┌─────────────┐   reg_addr      ┌───────────────┐     │
-   S_PWRITE, S_PADDR ────▶│  │             │ ──reg_wr/rd────▶│               │     │
-   S_PWDATA, S_PSTRB ────▶│  │  apb_slave  │                │    apb2reg    │     │
-   S_PPROT        ───────▶│  │   (FSM)     │ ◀──rd_data─────│  (decode +    │     │
-                          │  │             │ ◀──ack/err─────│   write mask) │     │
-   S_PREADY        ◀──────│  └─────────────┘                └──────┬────────┘     │
-   S_PSLVERR       ◀──────┴─────────────────────────────────────── │  7 slices    │
-   S_PRDATA        ◀────────────────────────────────────────────── ▼              │
-                                                              ┌──────────┐        │
-                                                              │  rw_reg  │────────┼──▶ REG_UART_EN
-                                                              │ (APB shad-│        │    REG_UART_CSR
-                                                              │  ow + 2FF │        │    ... IFCLR
-                                                              │ sync)    │        │
-                                                              └──────────┘        │
-                          └────────────────────────────────────────────────────────┘
-```
+![Block Diagram](../../diagrams/apb_uart_diagram.png)
 
 ## 4. Submodule Instances
 
