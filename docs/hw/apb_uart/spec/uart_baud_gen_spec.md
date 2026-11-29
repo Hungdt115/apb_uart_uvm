@@ -9,7 +9,7 @@ summary: Programmable baud-rate generator with a runtime divisor loaded from reg
 ```
 ---
 
-> **Bản biên tập nội dung** — file `.html` cùng tên là trang hiển thị chính thức (mở trực tiếp bằng trình duyệt). Sửa nội dung ở đây rồi cập nhật sang `.html`, hoặc sửa trực tiếp `.html`.
+---
 
 ## 1. Overview
 

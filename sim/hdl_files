@@ -1,5 +1,4 @@
-../src/apb_dut.sv
-../src/apb_dut_wrapper.sv
+../src/uart_top.sv
 ../src/apb_slave.v
 ../src/uart_tx.sv
 ../src/uart_rx.sv

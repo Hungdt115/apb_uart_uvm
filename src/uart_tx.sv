@@ -168,7 +168,7 @@ module uart_tx #(
         .I_RST_N     (I_RST_N),
         .I_BRG_DIV   (I_BRG_DIV),
         .I_BRG_WR_EN (I_BRG_WR_EN),
-        .I_ENABLE    (w_tx_busy | I_UART_EN),
+        .I_ENABLE    (w_tx_busy & I_UART_EN),
         .I_RESTART   (r_tx_start),
         .O_TICK_16X (),
         .O_TICK_1X  (w_cken)

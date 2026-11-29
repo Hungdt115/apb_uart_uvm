@@ -8,7 +8,7 @@ rtl: ../../../src/apb_slave.v
 summary: Implements the APB setup/access phases with configurable wait-state counters, optional register-level ACK handshake, and PSLVERR error reporting.
 ---
 
-> **Content editing source** — the `.html` file of the same name is the official display page (open it directly in a browser). Edit the content here and then update the `.html`, or edit the `.html` directly.
+---
 
 ## 1. Overview
 

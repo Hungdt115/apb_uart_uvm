@@ -199,6 +199,7 @@ The baud generator provides timing signals for sampling the asynchronous RXD sig
 Expected functions:
 
 - Generate baud-related sampling timing.
+- Be enabled only while a frame is being received (`I_UART_EN & w_rx_busy`).
 - Support the configured baud divisor.
 - Provide the timing reference for start validation and data sampling.
 - Reset or restart sampling phase when a new receive operation begins, if required by the implementation.

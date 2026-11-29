@@ -8,7 +8,7 @@ rtl: ../../../src/rw_reg.v
 summary: Read/write register with an APB shadow copy and a strict 2-FF four-phase full handshake that forwards the value into the UART clock domain and acknowledges back to the APB domain when the data has landed.
 ---
 
-> **Bản biên tập nội dung** — file `.html` cùng tên là trang hiển thị chính thức (mở trực tiếp bằng trình duyệt). Sửa nội dung ở đây rồi cập nhật sang `.html`, hoặc sửa trực tiếp `.html`.
+---
 
 ## 1. Overview
 

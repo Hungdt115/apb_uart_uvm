@@ -8,8 +8,8 @@ import uvm_pkg::*;
 //--------------------------------------------------------------------
 // Module: top_test
 // Description:
-//   Top-level module for the APB UVM testbench using apb_dut_wrapper.
-//   Instantiates DUT wrapper and APB interfaces (slave/master),
+//   Top-level module for the APB UVM testbench using uart_top.
+//   Instantiates the uart_top DUT and APB interfaces (slave/master),
 //   starts UVM test.
 //--------------------------------------------------------------------
 
@@ -51,8 +51,8 @@ module top_test();
   assign master_vif.PRESETN = slave_vif.PRESETN;
   
   
-  //-- DUT Wrapper Instance
-  apb_dut_wrapper dut_wrapper (  	
+  //-- DUT Instance
+  uart_top dut (
     // Slave side (inputs)
     .PCLK      (slave_vif.PCLK),
     .PRESETN   (slave_vif.PRESETN),
@@ -66,22 +66,14 @@ module top_test();
     .S_PRDATA  (slave_vif.PRDATA),
     .S_PREADY  (slave_vif.PREADY),
     .S_PSLVERR (slave_vif.PSLVERR),
-
-    // Master side (outputs)
-    .M_PADDR   (master_vif.PADDR),
-    .M_PWRITE  (master_vif.PWRITE),
-    .M_PSEL    (master_vif.PSEL),
-    .M_PENABLE (master_vif.PENABLE),
-    .M_PWDATA  (master_vif.PWDATA),
-    .M_PSTRB   (master_vif.PSTRB),
-    .M_PPROT   (master_vif.PPROT),
-    .M_PRDATA  (master_vif.PRDATA),
-    .M_PREADY  (master_vif.PREADY),
-    .M_PSLVERR (master_vif.PSLVERR),
     
     //Uart interface
     .UART_CLK  (UART_CLK),
-    .RST_N     (slave_vif.PRESETN)
+    .RST_N     (slave_vif.PRESETN),
+    .UART_RXD  (),
+    .UART_TXD  (),
+    .UART_INT  ()
+    
   );
 
   //--------------------------------------------------------------------

@@ -9,7 +9,7 @@ rtl: ../../../src/apb2reg.v
 summary: Decodes the APB register word address into ten UART registers. RW registers are rw_reg slices with per-register write masks; the status (STA) and interrupt-flag (IF) registers are read-only values driven directly by uart_top and connected directly to the APB read mux (no 2-FF synchroniser).
 ---
 
-> **Bản biên tập nội dung** — file `.html` cùng tên là trang hiển thị chính thức (mở trực tiếp bằng trình duyệt). Sửa nội dung ở đây rồi cập nhật sang `.html`, hoặc sửa trực tiếp `.html`.
+---
 
 ## 1. Overview
 
@@ -173,7 +173,7 @@ Writing this register raises `O_REG_ERR` (write mask = 0).
 | 29 | RX_FIFO_ALMOST_FULL | ro | 0x0 | RX FIFO almost-full flag (from `uart_rx`). |
 | 31:30 | — | ro | 0x0 | Reserved (reads as 0). |
 
-Assembly is done in `apb_dut` (integration level):
+Assembly is done in `uart_top` (integration level):
 ```verilog
 REG_UART_STA = {
     2'b00,
@@ -322,4 +322,4 @@ uart_top ──▶ [ REG_UART_STA / REG_UART_IF / REG_UART_RXD ] ──▶ read 
 - `UART_STA`/`UART_IF` đã chuyển từ rw (qua `rw_reg`) sang **ro** — giá trị do `uart_top` điều khiển trực tiếp trên 2 input mới `REG_UART_STA`/`REG_UART_IF` (UART domain). Đã bỏ 2 instance `rw_reg` (`u_uart_sta`, `u_uart_if`) và bỏ 2 ACK tương ứng khỏi tổ hợp write-ACK.
 - Đường đọc RO (STA/IF/RXD) **không dùng 2-FF sync** — nối trực tiếp từ output có register của `uart_top` vào read mux, ACK đọc trả về ngay khi có request (quyết định thiết kế theo yêu cầu). Điều này bỏ lớp bảo vệ metastability chính thức trên đường đọc; điều kiện an toàn thực tế là `uart_top` phải drive các tín hiệu này từ thanh ghi và chỉ thay đổi ở tốc độ sự kiện UART (quasi-static).
 - Ghi vào thanh ghi RO sẽ báo `O_REG_ERR` (mask = 0) — hành vi cố ý, khác với trước (trước đây STA/IF ghi được với mask 0x1/0x7).
-- `apb_dut.sv` / wrapper / `top.sv` cần đổi hướng 2 port `REG_UART_STA`/`REG_UART_IF` từ output sang input khi tích hợp — chưa sửa trong lần này (ngoài phạm vi yêu cầu).
+- `uart_top.sv` / wrapper / `top.sv` cần đổi hướng 2 port `REG_UART_STA`/`REG_UART_IF` từ output sang input khi tích hợp — chưa sửa trong lần này (ngoài phạm vi yêu cầu).

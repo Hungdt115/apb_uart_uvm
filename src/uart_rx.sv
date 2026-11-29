@@ -154,7 +154,7 @@ module uart_rx #(
         .I_RST_N     (I_RST_N),
         .I_BRG_DIV   (I_BRG_DIV),
         .I_BRG_WR_EN (I_BRG_WR_EN),
-        .I_ENABLE    (I_UART_EN | w_rx_busy),
+        .I_ENABLE    (I_UART_EN & w_rx_busy),
         .I_RESTART   (w_brg_restart),
         .O_TICK_16X  (w_tick_16x),
         .O_TICK_1X   ()

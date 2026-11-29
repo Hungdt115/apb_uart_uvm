@@ -188,7 +188,7 @@ A frame consists of:
 
 ## 5.5 Baud generation and enable
 
-`uart_baud_gen` generates the `w_cken` bit-period tick from `I_BRG_DIV`; `I_RESTART` aligns the baud phase at frame load. Enabled by `w_tx_busy | I_UART_EN`, so an active frame keeps receiving ticks even if `I_UART_EN` goes low.
+`uart_baud_gen` generates the `w_cken` bit-period tick from `I_BRG_DIV`; `I_RESTART` aligns the baud phase at frame load. Enabled by `w_tx_busy & I_UART_EN` — disabling `I_UART_EN` stops the baud ticks and halts an active frame.
 
 ## 5.6 Status and reset
 
@@ -227,7 +227,7 @@ The following behaviors must be verified after RTL refactoring:
 | TC15 | Even parity | Correct parity bit |
 | TC16 | Odd parity | Correct parity bit |
 | TC17 | `I_UART_EN` low while idle | No new frame starts |
-| TC18 | `I_UART_EN` low while busy | Active frame continues receiving baud ticks |
+| TC18 | `I_UART_EN` low while busy | Baud ticks stop; frame halts until re-enabled |
 | TC19 | Divisor update | Baud phase restarts |
 | TC20 | Busy coverage | Busy remains asserted throughout active frame and stop |
 

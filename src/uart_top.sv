@@ -1,5 +1,5 @@
 // ============================================================================
-//  Module      : apb_dut
+//  Module      : uart_top
 //  Description : APB4-compliant DUT: apb_slave + apb2reg + uart_tx + uart_rx.
 //                REG_UART_STA / REG_UART_IF are assembled internally and fed
 //                to apb2reg as read-only inputs driven by the uart_top role.
@@ -7,7 +7,7 @@
 //  Author      : hungdt110520@gmail.com
 // ============================================================================
 
-module apb_dut (
+module uart_top (
     input  logic         PCLK,       // APB clock (from top)
     input  logic         PRESETN,    // APB resetn (from top)
     input  logic         UART_CLK,   // UART clock (from top)
@@ -26,33 +26,12 @@ module apb_dut (
     output logic         S_PSLVERR,
     output logic [31:0]  S_PRDATA,
 
-    // APB4 Master Interface (passthrough, unused)
-    output logic         M_PWRITE,
-    output logic         M_PSEL,
-    output logic         M_PENABLE,
-    output logic [31:0]  M_PADDR,
-    output logic [31:0]  M_PWDATA,
-    output logic [3:0]   M_PSTRB,
-    output logic [2:0]   M_PPROT,
-    input  logic         M_PREADY,
-    input  logic         M_PSLVERR,
-    input  logic [31:0]  M_PRDATA,
-
     output logic         UART_INT,
 
     // UART serial lines
     input  logic         UART_RXD,   // to uart_rx
     output logic         UART_TXD    // from uart_tx
 );
-
-    // Drive master passthrough
-    assign M_PWRITE   = S_PWRITE;
-    assign M_PSEL     = S_PSEL;
-    assign M_PENABLE  = S_PENABLE;
-    assign M_PADDR    = S_PADDR;
-    assign M_PWDATA   = S_PWDATA;
-    assign M_PSTRB    = S_PSTRB;
-    assign M_PPROT    = S_PPROT;
 
     logic [31:0]  reg_rd_data;
     logic         reg_ack;
