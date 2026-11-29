@@ -71,7 +71,7 @@ flowchart TD
 
 | Parameter | Description |
 |---|---|
-| `DATA_BITS` | Number of data bits in one UART frame |
+| `DATA_BITS` | Maximum supported data width (default 9); runtime width via `I_UART_DBITS`. |
 | `FIFO_DEPTH` | RX FIFO storage capacity, if parameterized |
 | `BAUD_DIV` | Baud rate divisor, if configured internally |
 
@@ -91,6 +91,7 @@ Parameter values and implementation method shall be confirmed from the RTL.
 | `I_BRG_DIV` | Input | 16 | Baud divisor value (from `REG_UART_BRG[15:0]`) |
 | `I_BRG_WR_EN` | Input | 1 | Baud divisor write pulse (from `REG_UART_BRG_WEN`) |
 | `I_MODE` | Input | 4 | UART frame configuration (from `REG_UART_MODE[3:0]`) |
+| `I_UART_DBITS` | Input | 3 | Data-bits count select (5/6/7/8/9), sourced from `UART_CSR[10:8]`. |
 | `I_RXD` | Input | 1 | Serial receive input |
 | `I_RX_RD_EN` | Input | 1 | RX FIFO read/pop enable (from `REG_UART_RX_REN`) |
 | `I_RX_FIFO_CLR` | Input | 1 | RX FIFO flush request (from `REG_UART_CSR[1]`) |
@@ -99,8 +100,9 @@ Parameter values and implementation method shall be confirmed from the RTL.
 
 | Signal | Direction | Width | Description |
 |---|---|---|---|
-| `O_RX_RD_DATA` | Output | 8 | Received data byte (RX FIFO head to `REG_UART_RXD`) |
+| `O_RX_RD_DATA` | Output | `DATA_BITS` (9) | Received data word (RX FIFO head to `REG_UART_RXD`) |
 | `O_RX_BUSY` | Output | 1 | Receiver busy status |
+| `O_RX_DONE` | Output | 1 | Level flag: asserted at frame reception completion, held until the next frame starts; drives `UART_IF[9]`. |
 | `O_RX_IDLE` | Output | 1 | Receiver idle status (waiting for start bit) |
 | `O_RX_FIFO_FULL` | Output | 1 | RX FIFO full status |
 | `O_RX_FIFO_EMPTY` | Output | 1 | RX FIFO empty status |
@@ -228,7 +230,7 @@ Expected logical signals:
 
 The terminal count depends on the configured data length.
 
-For an 8-bit configuration, the receiver shall complete data reception after 8 valid data samples.
+For the selected data width (5–9 via `I_UART_DBITS`), the receiver shall complete data reception after the configured number of valid data samples.
 
 ---
 
@@ -293,9 +295,9 @@ Expected logical signals:
 | `w_rx_sample` | Sampling enable |
 | `rx_data` | Completed receive word, if implemented |
 
-For an 8-bit frame, the data bits shall be reconstructed in the following order:
+For a frame of N data bits (N = 5–9 via `I_UART_DBITS`), the data bits shall be reconstructed in the following order:
 
-`D0 → D1 → D2 → D3 → D4 → D5 → D6 → D7`
+`D0 → D1 → ... → D(N-1)`
 
 The completed parallel data value shall preserve the UART LSB-first transmission convention.
 
@@ -374,6 +376,7 @@ Expected status signals:
 | `rx_ovf` | Receive FIFO overflow |
 | `rx_parity_err` | Parity error, if implemented |
 | `rx_frame_err` | Framing error, if implemented |
+| `rx_done` | Frame reception complete (level until next frame) |
 
 Status flags shall be updated according to the RX control logic and FIFO state.
 
@@ -389,7 +392,7 @@ The RX block shall interpret the incoming UART frame according to the configured
 
 ```text
 Idle    Start     Data bits (LSB first)     Parity     Stop
-  1       0       D0 D1 D2 ... D7           P          1
+  1       0       D0 D1 D2 ... Dn           P          1
 ```
 
 Parity is optional.

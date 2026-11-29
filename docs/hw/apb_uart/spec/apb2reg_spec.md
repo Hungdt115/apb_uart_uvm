@@ -6,7 +6,7 @@ status: draft
 updated: 2026-11-23
 base: 0x0000_0000
 rtl: ../../../src/apb2reg.v
-summary: Decodes the APB register word address into eleven UART registers. RW registers are rw_reg slices with per-register write masks; the status (STA) and interrupt-flag (IF) registers are read-only values driven directly by uart_top and synchronised 2-FF into the APB domain.
+summary: Decodes the APB register word address into ten UART registers. RW registers are rw_reg slices with per-register write masks; the status (STA) and interrupt-flag (IF) registers are read-only values driven directly by uart_top and connected directly to the APB read mux (no 2-FF synchroniser).
 ---
 
 > **Bản biên tập nội dung** — file `.html` cùng tên là trang hiển thị chính thức (mở trực tiếp bằng trình duyệt). Sửa nội dung ở đây rồi cập nhật sang `.html`, hoặc sửa trực tiếp `.html`.
@@ -57,10 +57,10 @@ summary: Decodes the APB register word address into eleven UART registers. RW re
 | REG_UART_MODE | OUT | [31:0] | UART | — | Mode register value. |
 | REG_UART_BRG | OUT | [15:0] | UART | — | Baud-rate divisor (BRG_DIV) for uart_baud_gen. |
 | REG_UART_BRG_WEN | OUT | — | UART | HIGH | 1-cycle pulse when the divisor has landed in the UART domain. |
-| REG_UART_DBITS | OUT | [2:0] | UART | — | Data-bits count select (UART_DBITS). |
+| REG_UART_DBITS | OUT | [2:0] | UART | — | Data-bits count select, sourced from UART_CSR[10:8]. |
 | REG_UART_IE | OUT | [31:0] | UART | — | Interrupt Enable register. |
 | REG_UART_IFCLR | OUT | [31:0] | UART | — | Interrupt Flag Clear register. |
-| REG_UART_TXD | OUT | [7:0] | UART | — | TX byte landed in the UART domain; stable on the TX_WEN pulse. |
+| REG_UART_TXD | OUT | [8:0] | UART | — | TX data word landed in the UART domain; stable on the TX_WEN pulse. |
 | REG_UART_TX_WEN | OUT | — | UART | HIGH | 1-cycle pulse to push REG_UART_TXD into the TX FIFO. |
 | REG_UART_RX_REN | OUT | — | UART | HIGH | 1-cycle pulse per APB read of UART_RXD — pops the RX FIFO. |
 
@@ -68,7 +68,7 @@ summary: Decodes the APB register word address into eleven UART registers. RW re
 
 | Signal | Dir | Width | Clock | Active | Description |
 |---|---|---|---|---|---|
-| REG_UART_RXD | IN | [7:0] | UART | — | RX FIFO head — registered (shadow) output of uart_top, connected directly to the read mux. |
+| REG_UART_RXD | IN | [8:0] | UART | — | RX FIFO head — registered (shadow) output of uart_top, connected directly to the read mux. |
 | REG_UART_STA | IN | [31:0] | UART | — | Status register value — registered (shadow) output of uart_top, connected directly to the read mux (read-only). |
 | REG_UART_IF | IN | [31:0] | UART | — | Interrupt flag register value — registered (shadow) output of uart_top, connected directly to the read mux (read-only). |
 
@@ -81,11 +81,11 @@ summary: Decodes the APB register word address into eleven UART registers. RW re
 | UART_STA | 0x08 | **ro** | 0x0000_0000 | Status register — driven by uart_top. |
 | UART_MODE | 0x0C | rw | 0x0000_0000 | UART mode configuration. |
 | UART_BRG | 0x10 | rw | 0x0000_0146 | Baud rate generator divisor (326 = 9600 bps @ 50 MHz). |
-| UART_DBITS | 0x20 | rw | 0x0000_0000 | Data-bits count select (000 = 8 bits). |
+| 0x20 | — | — | — | Removed — DBITS moved to UART_CSR[10:8]. |
 | UART_IE | 0x14 | rw | 0x0000_0000 | Interrupt Enable register. |
 | UART_IF | 0x18 | **ro** | 0x0000_0000 | Interrupt Flag register — driven by uart_top. |
 | UART_IFCLR | 0x1C | rw | 0x0000_0000 | Interrupt Flag Clear register. |
-| UART_TXD | 0x100 | wo | 0x0000_0000 | TX data — write pushes a byte into the TX FIFO. |
+| UART_TXD | 0x100 | wo | 0x0000_0000 | TX data — write pushes a 9-bit data word into the TX FIFO. |
 | UART_RXD | 0x200 | ro | 0x0000_0000 | RX data — read returns the RX FIFO head and pops it. |
 
 ## 4. Register Details
@@ -114,7 +114,7 @@ UART enable register. Reset = enabled (normal operation right after reset).
 
 | Offset | Width | Access | Reset | Write mask |
 |---|---|---|---|---|
-| `0x04` | 32 | rw | `0x0000_0000` | `0x0000_00FF` |
+| `0x04` | 32 | rw | `0x0000_0000` | `0x0000_07FF` |
 
 Control & Status register. Each bit represents a distinct register field type (`w1s` self-clearing pulse vs. `rw` level):
 
@@ -128,7 +128,19 @@ Control & Status register. Each bit represents a distinct register field type (`
 | `5` | `ERR_CLR` | w1s | `0x0` | Clear sticky error flags (`PARITY_ERR`, `FRAME_ERR`, `OVF`). Write 1 → triggers a **1-cycle `UART_CLK` pulse** on `REG_UART_CSR[5]`; auto-clears (reads back as `0`). |
 | `6` | `IRQ_EN` | rw | `0x0` | Global UART interrupt enable level. `1`: allow interrupt output when enabled `IE` & `IF` flags assert; `0`: mask interrupt output. |
 | `7` | `AUTO_FLOW_EN` | rw | `0x0` | Optional auto flow control enable level. |
-| `31:8` | — | ro | `0x0` | Reserved (reads as `0`). |
+| `10:8` | `DBITS` | rw | `0x0` | Data-bits count select (5/6/7/8/9), exposed on `REG_UART_DBITS[2:0]` (encoding below). |
+| `31:11` | — | ro | `0x0` | Reserved (reads as `0`). |
+
+**DBITS encoding:**
+
+| DBITS[2:0] | Data bits |
+|---|---|
+| 3'b000 | 8 (default) |
+| 3'b001 | 5 |
+| 3'b010 | 6 |
+| 3'b011 | 7 |
+| 3'b100 | 9 |
+| 3'b101..111 | Reserved — treated as 8 |
 
 ### UART_STA (read-only)
 
@@ -202,37 +214,11 @@ Baud rate generator divisor. Reset = 326 → 9600 bps @ 50 MHz (usable without c
 |---|---|---|---|---|
 | 15:0 | BRG | rw | 0x0146 | 16-bit baud divisor (`BRG_DIV`) — exposed on `REG_UART_BRG[15:0]`; `REG_UART_BRG_WEN` pulses when the value lands in the UART domain (see uart_baud_gen_spec.md). |
 
-### UART_DBITS
-
-| Offset | Width | Access | Reset | Write mask |
-|---|---|---|---|---|
-| 0x20 | 32 | rw | 0x0000_0000 | 0x0000_0007 |
-
-Data-bits count select. Reset = 8 bits.
-
-| Bits | Field | Access | Reset | Description |
-|---|---|---|---|---|
-| 2:0 | DBITS | rw | 0x0 | Number of data bits per frame — exposed on `REG_UART_DBITS[2:0]`. |
-| 31:3 | — | ro | 0x0 | Reserved (reads as 0). |
-
-**DBITS encoding:**
-
-| DBITS[2:0] | Data bits |
-|---|---|
-| 3'b000 | 8 (default) |
-| 3'b001 | 5 |
-| 3'b010 | 6 |
-| 3'b011 | 7 |
-| 3'b100 | 9 |
-| 3'b101..111 | Reserved — treated as 8 |
-
-> `uart_tx` / `uart_rx` currently use the compile-time `DATA_BITS = 8`; wiring `REG_UART_DBITS` into their shifter widths is a follow-up step.
-
 ### UART_IE
 
 | Offset | Width | Access | Reset | Write mask |
 |---|---|---|---|---|
-| 0x14 | 32 | rw | 0x0000_0000 | 0x0000_00FF |
+| 0x14 | 32 | rw | 0x0000_0000 | 0x0000_03FF |
 
 Interrupt Enable register. Enables individual interrupt sources to assert the global interrupt request (gated by `UART_CSR[6]` IRQ_EN).
 
@@ -246,7 +232,9 @@ Interrupt Enable register. Enables individual interrupt sources to assert the gl
 | 5 | RX_FRAME_ERR_IE | rw | 0x0 | Enable interrupt on RX framing error (`RX_FRAME_ERR_IF`). |
 | 6 | TX_ALMOST_FULL_IE | rw | 0x0 | Enable interrupt on TX FIFO almost full (`TX_ALMOST_FULL_IF`). |
 | 7 | RX_ALMOST_FULL_IE | rw | 0x0 | Enable interrupt on RX FIFO almost full (`RX_ALMOST_FULL_IF`). |
-| 31:8 | — | ro | 0x0 | Reserved (reads as 0). |
+| 8 | TX_DONE_IE | rw | 0x0 | Enable interrupt on frame transmission done (`TX_DONE_IF`). |
+| 9 | RX_DONE_IE | rw | 0x0 | Enable interrupt on frame reception done (`RX_DONE_IF`). |
+| 31:10 | — | ro | 0x0 | Reserved (reads as 0). |
 
 ### UART_IF (read-only)
 
@@ -268,7 +256,9 @@ Writing this register raises `O_REG_ERR` (write mask = 0). Flags are cleared thr
 | 5 | RX_FRAME_ERR_IF | ro | 0x0 | RX framing error interrupt flag. |
 | 6 | TX_ALMOST_FULL_IF | ro | 0x0 | TX FIFO almost full interrupt flag. |
 | 7 | RX_ALMOST_FULL_IF | ro | 0x0 | RX FIFO almost full interrupt flag. |
-| 31:8 | — | ro | 0x0 | Reserved (reads as 0). |
+| 8 | TX_DONE_IF | ro | 0x0 | Frame transmission done flag (level) from `uart_tx.O_TX_DONE`; deasserts at the next frame. |
+| 9 | RX_DONE_IF | ro | 0x0 | Frame reception done flag (level) from `uart_rx.O_RX_DONE`; deasserts at the next frame. |
+| 31:10 | — | ro | 0x0 | Reserved (reads as 0). |
 
 ### UART_IFCLR
 
@@ -287,14 +277,14 @@ Interrupt Flag Clear register. Write-1-to-clear (W1C) register for clearing inte
 
 | Offset | Width | Access | Reset | Write mask |
 |---|---|---|---|---|
-| 0x100 | 32 | wo | 0x0000_0000 | 0x0000_00FF |
+| 0x100 | 32 | wo | 0x0000_0000 | 0x0000_01FF |
 
-TX data. Writing pushes the byte through the `rw_reg` CDC; when it lands in the UART domain, `REG_UART_TXD[7:0]` holds the byte and `REG_UART_TX_WEN` pulses for one UART clock — `uart_top` pushes it into the TX FIFO on that pulse. No read-back (reading this address raises `O_REG_ERR`).
+TX data. Writing pushes a 9-bit data word through the `rw_reg` CDC; when it lands in the UART domain, `REG_UART_TXD[8:0]` holds the word and `REG_UART_TX_WEN` pulses for one UART clock — `uart_top` pushes it into the TX FIFO on that pulse. The frame data width is selected by `UART_CSR[10:8]` (DBITS). No read-back (reading this address raises `O_REG_ERR`).
 
 | Bits | Field | Access | Reset | Description |
 |---|---|---|---|---|
-| 7:0 | TX_DATA | wo | 0x0 | Transmit data byte. |
-| 31:8 | — | wo | 0x0 | Reserved (writes masked out). |
+| 8:0 | TX_DATA | wo | 0x0 | Transmit data word (up to 9 bits; width via UART_CSR[10:8]). |
+| 31:9 | — | wo | 0x0 | Reserved (writes masked out). |
 
 ### UART_RXD (read-only)
 
@@ -306,8 +296,8 @@ RX data. `uart_top` presents the RX FIFO **head** on `REG_UART_RXD` from a regis
 
 | Bits | Field | Access | Reset | Description |
 |---|---|---|---|---|
-| 7:0 | RX_DATA | ro | 0x0 | Received data byte (RX FIFO head). |
-| 31:8 | — | ro | 0x0 | Reserved (reads return 0x000000). |
+| 8:0 | RX_DATA | ro | 0x0 | Received data word (RX FIFO head). |
+| 31:9 | — | ro | 0x0 | Reserved (reads return 0x000000). |
 
 > Consecutive back-to-back reads within one UART_CLK period after the pop may return the same byte (the head register updates on the next UART_CLK edge).
 
@@ -327,8 +317,8 @@ uart_top ──▶ [ REG_UART_STA / REG_UART_IF / REG_UART_RXD ] ──▶ read 
 
 **Ghi chú biên tập:**
 - `UART_EN` chuyển về **bit 0** (mask `0x0000_0001`), reset **0x1** (enable sẵn sau reset). Test phải ghi `EN = 0x1` thay vì `0x2` (đã cập nhật `apb_simple_test.sv`).
-- Thêm thanh ghi **`UART_DBITS` (0x20, mask 0x7)** chọn số bit dữ liệu (5/6/7/8/9); `uart_tx`/`uart_rx` hiện vẫn dùng tham số `DATA_BITS=8` — nối runtime vào shifter là bước tiếp theo.
-- Reset để **chạy được ngay ở chế độ bình thường**: `UART_EN = 1`, `UART_BRG = 326` (9600 @ 50 MHz), `UART_MODE = 0` (8N1), `UART_DBITS = 0` (8 bit).
+- Chuyển **`DBITS`** từ thanh ghi riêng `UART_DBITS (0x20)` vào trường **`UART_CSR[10:8]`** (mask CSR mở rộng `0x7FF`); chọn số bit dữ liệu 5/6/7/8/9, mặc định 8. Port `REG_UART_DBITS[2:0]` giữ nguyên — giờ lấy từ `UART_CSR[10:8]`.
+- Reset để **chạy được ngay ở chế độ bình thường**: `UART_EN = 1`, `UART_BRG = 326` (9600 @ 50 MHz), `UART_MODE = 0` (8N1), `UART_CSR[10:8] = 0` (8 bit).
 - `UART_STA`/`UART_IF` đã chuyển từ rw (qua `rw_reg`) sang **ro** — giá trị do `uart_top` điều khiển trực tiếp trên 2 input mới `REG_UART_STA`/`REG_UART_IF` (UART domain). Đã bỏ 2 instance `rw_reg` (`u_uart_sta`, `u_uart_if`) và bỏ 2 ACK tương ứng khỏi tổ hợp write-ACK.
 - Đường đọc RO (STA/IF/RXD) **không dùng 2-FF sync** — nối trực tiếp từ output có register của `uart_top` vào read mux, ACK đọc trả về ngay khi có request (quyết định thiết kế theo yêu cầu). Điều này bỏ lớp bảo vệ metastability chính thức trên đường đọc; điều kiện an toàn thực tế là `uart_top` phải drive các tín hiệu này từ thanh ghi và chỉ thay đổi ở tốc độ sự kiện UART (quasi-static).
 - Ghi vào thanh ghi RO sẽ báo `O_REG_ERR` (mask = 0) — hành vi cố ý, khác với trước (trước đây STA/IF ghi được với mask 0x1/0x7).

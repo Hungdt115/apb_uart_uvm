@@ -36,7 +36,7 @@ sim/xsim.dir/
 *.covdb
 *.CCInfo
 *.covinfo
-coverage/
+rep/
 
 # ===== Log / report chung =====
 *.log
