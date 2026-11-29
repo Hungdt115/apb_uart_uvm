@@ -1,4 +1,32 @@
 //------------------------------------------------------------------
+//-- Class: apb_single_sequence
+//-- Description: Inline sequence used by the apb_single_read/write
+//--              helpers — sends one item through the sequencer.
+//------------------------------------------------------------------
+class apb_single_sequence extends uvm_sequence #(apb_transaction);
+  `uvm_object_utils(apb_single_sequence)
+
+  bit [31:0]                   PADDR;
+  bit [31:0]                   DATA;
+  apb_transaction::trans_type  PWRITE;
+
+  function new(string name = "apb_single_sequence");
+    super.new(name);
+  endfunction
+
+  virtual task body();
+    apb_transaction tr;
+    tr = apb_transaction::type_id::create("tr");
+    tr.PADDR  = PADDR;
+    tr.DATA   = DATA;
+    tr.PWRITE = PWRITE;
+    start_item(tr);
+    finish_item(tr);
+    DATA = tr.DATA;   // read result propagated back for read accesses
+  endtask
+endclass
+
+//------------------------------------------------------------------
 //-- Class: apb_base_test
 //-- Description: Base class for all APB tests. It builds the common
 //--              testbench environment. The actual test sequence is
@@ -15,6 +43,9 @@ class apb_base_test extends uvm_test;
 
   //-- Environment handle
   apb_env env;
+
+  //-- Sequencer handle (used by the single-access helpers)
+  apb_sequencer m_sqr;
 
   //-- The sequence that will be run by this test
   uvm_sequence #(apb_transaction) m_sequence;
@@ -49,6 +80,15 @@ class apb_base_test extends uvm_test;
     end
   endfunction
 
+  // Connect phase - resolve the sequencer handle after the whole
+  // component tree has been built
+  function void connect_phase(uvm_phase phase);
+    super.connect_phase(phase);
+    m_sqr = env.mst_agt.sqr;
+    if (m_sqr == null)
+      `uvm_fatal("connect_phase", "Sequencer handle is null")
+  endfunction
+
   function void start_of_simulation_phase(uvm_phase phase);
     super.start_of_simulation_phase(phase);
     if (!status) begin
@@ -69,35 +109,23 @@ class apb_base_test extends uvm_test;
 
   //------------------------------------------------------------------
   //-- Single APB access helpers (for test scenarios):
-  //--   drive one write / read transaction directly on the interface
-  //--   using the same protocol as apb_driver (PREADY-aware).
   //------------------------------------------------------------------
   virtual task apb_single_write(input bit [31:0] addr, input bit [31:0] data);
-    this.vif.PADDR  <= addr;
-    this.vif.PWDATA <= data;
-    this.vif.PWRITE <= 1;
-    this.vif.PSTRB  <= 4'hF;   // full-word write
-    this.vif.PSEL   <= 1;
-    @(posedge this.vif.PCLK);
-    this.vif.PENABLE <= 1;
-    // Wait until the slave asserts PREADY before ending the transfer
-    do @(posedge this.vif.PCLK); while (this.vif.PREADY !== 1'b1);
-    this.vif.PSEL    <= 0;
-    this.vif.PENABLE <= 0;
+    apb_single_sequence seq;
+    seq = apb_single_sequence::type_id::create("seq_write");
+    seq.PADDR  = addr;
+    seq.DATA   = data;
+    seq.PWRITE = apb_transaction::APB_WRITE;
+    seq.start(m_sqr);
   endtask
 
   virtual task apb_single_read(input bit [31:0] addr, output logic [31:0] data);
-    this.vif.PADDR  <= addr;
-    this.vif.PWRITE <= 0;
-    this.vif.PSTRB  <= 4'h0;
-    this.vif.PSEL   <= 1;
-    @(posedge this.vif.PCLK);
-    this.vif.PENABLE <= 1;
-    // Wait for the ACCESS cycle where PREADY is asserted, then sample PRDATA
-    do @(posedge this.vif.PCLK); while (this.vif.PREADY !== 1'b1);
-    data = this.vif.PRDATA;
-    this.vif.PSEL    <= 0;
-    this.vif.PENABLE <= 0;
+    apb_single_sequence seq;
+    seq = apb_single_sequence::type_id::create("seq_read");
+    seq.PADDR  = addr;
+    seq.PWRITE = apb_transaction::APB_READ;
+    seq.start(m_sqr);
+    data = seq.DATA;
   endtask
 
 endclass
