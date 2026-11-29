@@ -13,7 +13,7 @@
 // ============================================================================
 
 module uart_rx #(
-    parameter DATA_BITS     = 8,
+    parameter DATA_BITS     = 9,
     parameter RX_FIFO_DEPTH = 32
 )(
     input         I_CLK,
@@ -22,12 +22,14 @@ module uart_rx #(
     input  [15:0] I_BRG_DIV,
     input         I_BRG_WR_EN,
     input  [ 3:0] I_MODE,
+    input  [ 2:0] I_UART_DBITS,
     input         I_RXD,
     input         I_RX_RD_EN,
     input         I_RX_FIFO_CLR,
 
-    output [ 7:0] O_RX_RD_DATA,
+    output [DATA_BITS-1:0] O_RX_RD_DATA,
     output        O_RX_BUSY,
+    output        O_RX_DONE,
     output        O_RX_IDLE,
     output        O_RX_FIFO_FULL,
     output        O_RX_FIFO_EMPTY,
@@ -82,6 +84,9 @@ module uart_rx #(
     // FSM state
     rx_state_e           state;
 
+    // Frame-complete level flag
+    reg                  r_rx_done;
+
     // =========================================================================
     // WIRES
     // =========================================================================
@@ -89,8 +94,8 @@ module uart_rx #(
     // FIFO signals
     wire                 fifo_wen;
     wire                 fifo_ren;
-    wire [ 7:0]          fifo_rd_data;
-    wire [ 7:0]          fifo_peek_data;
+    wire [DATA_BITS-1:0] fifo_rd_data;
+    wire [DATA_BITS-1:0] fifo_peek_data;
     wire                 fifo_full;
     wire                 fifo_empty;
     wire                 fifo_almost_full;
@@ -119,7 +124,18 @@ module uart_rx #(
     assign w_brg_restart  = w_start_edge;
     assign w_mid_sample   = w_tick_16x && (os_cnt == OS_MID_TICK);
 
-    assign w_data_done    = (state == S_DATA) && w_mid_sample && (bit_cnt == (DATA_BITS - 1));
+    logic [3:0] w_dbits;
+    always_comb begin
+        case (I_UART_DBITS)
+            3'b001: w_dbits = 4'd5;
+            3'b010: w_dbits = 4'd6;
+            3'b011: w_dbits = 4'd7;
+            3'b100: w_dbits = 4'd9;
+            default: w_dbits = 4'd8;
+        endcase
+    end
+
+    assign w_data_done    = (state == S_DATA) && w_mid_sample && (bit_cnt == (w_dbits - 1'b1));
     assign w_stop_done    = (state == S_STOP) && w_mid_sample && (stop_cnt == r_stop_target);
 
     // Expected parity calculated over received shift_reg
@@ -313,7 +329,7 @@ module uart_rx #(
     // =========================================================================
 
     sync_fifo #(
-        .DW    (8),
+        .DW    (DATA_BITS),
         .DEPTH (RX_FIFO_DEPTH)
     ) u_rx_fifo (
         .I_CLK          (I_CLK),
@@ -368,8 +384,16 @@ module uart_rx #(
     // BLOCK 8: STATUS & DATA OUTPUTS
     // =========================================================================
 
+    // RX_DONE: level flag — set when the frame is pushed, cleared at the next start edge
+    always @(posedge I_CLK or negedge I_RST_N) begin
+        if (!I_RST_N)             r_rx_done <= 1'b0;
+        else if (w_start_edge)    r_rx_done <= 1'b0;
+        else if (state == S_PUSH) r_rx_done <= 1'b1;
+    end
+
     assign O_RX_RD_DATA            = fifo_peek_data;
     assign O_RX_BUSY               = w_rx_busy;
+    assign O_RX_DONE               = r_rx_done;
     assign O_RX_IDLE               = fifo_empty & ~w_rx_busy;
     assign O_RX_FIFO_FULL          = fifo_full;
     assign O_RX_FIFO_EMPTY         = fifo_empty;

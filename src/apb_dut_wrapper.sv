@@ -59,6 +59,10 @@ module apb_dut_wrapper (
         .S_PSLVERR (S_PSLVERR),
         .S_PRDATA  (S_PRDATA),
 
+        .UART_RXD  (),
+        .UART_TXD  (),
+        .UART_INT  (),
+
         .M_PWRITE  (M_PWRITE),
         .M_PSEL    (M_PSEL),
         .M_PENABLE (M_PENABLE),

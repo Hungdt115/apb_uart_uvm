@@ -15,7 +15,7 @@
 // ============================================================================
 
 module uart_tx #(
-    parameter DATA_BITS     = 8,
+    parameter DATA_BITS     = 9,
     parameter TX_FIFO_DEPTH = 32
 )(
     input         I_CLK,
@@ -24,8 +24,9 @@ module uart_tx #(
     input  [15:0] I_BRG_DIV,
     input         I_BRG_WR_EN,
     input  [ 3:0] I_MODE,
+    input  [ 2:0] I_UART_DBITS,
     input         I_TX_WR_EN,
-    input  [ 7:0] I_TX_WR_DATA,
+    input  [DATA_BITS-1:0] I_TX_WR_DATA,
     input         I_TX_FIFO_CLR,
 
     output        O_TXD,
@@ -67,7 +68,7 @@ module uart_tx #(
 
     // Block 5: FIFO pop controller
     reg  [1:0] ctrl_phase;
-    reg  [7:0] r_tx_data_hold;
+    reg  [DATA_BITS-1:0] r_tx_data_hold;
     reg        r_tx_start;
 
     // Block 7: TX output / shift register
@@ -85,6 +86,9 @@ module uart_tx #(
     // Block 3: FSM state
     state_e    state;
 
+    // Block 8: status
+    reg        r_tx_done;
+
     // =========================================================================
     // WIRES
     // =========================================================================
@@ -92,7 +96,7 @@ module uart_tx #(
     // FIFO signals
     wire       fifo_wen;
     wire       fifo_ren;
-    wire [7:0] fifo_rd_data;
+    wire [DATA_BITS-1:0] fifo_rd_data;
     wire       fifo_full;
     wire       fifo_empty;
     wire       fifo_almost_full;
@@ -115,6 +119,9 @@ module uart_tx #(
     wire       w_parity_next;
     wire [1:0] w_stop_target_next;
 
+    // data width configuration
+    logic [3:0] w_dbits;
+
     // =========================================================================
     // CONTINUOUS ASSIGNS
     // =========================================================================
@@ -135,10 +142,20 @@ module uart_tx #(
     assign w_ld_frame = r_tx_start;
 
     // Block 2: Counter completion flags
-    assign w_data_done = (state == S_DATA) && w_cken && (bit_cnt == (DATA_BITS - 1));
+    assign w_data_done = (state == S_DATA) && w_cken && (bit_cnt == (w_dbits - 1'b1));
     assign w_stop_done = (state == S_STOP) && w_cken && (stop_cnt== stop_target);
 
     // Block 6: Start / parity / stop configuration
+    always_comb begin
+        case (I_UART_DBITS)
+            3'b001:  w_dbits = 4'd5;
+            3'b010:  w_dbits = 4'd6;
+            3'b011:  w_dbits = 4'd7;
+            3'b100:  w_dbits = 4'd9;
+            default: w_dbits = 4'd8;
+        endcase
+    end
+
     assign w_parity_next = I_MODE[1] ? (I_MODE[2] ? ~^r_tx_data_hold : ^r_tx_data_hold) : 1'b0;
     assign w_stop_target_next = I_MODE[0] ? 2'd2 : 2'd1;
 
@@ -260,7 +277,7 @@ module uart_tx #(
 
     // TX FIFO
     sync_fifo #(
-        .DW    (8),
+        .DW    (DATA_BITS),
         .DEPTH (TX_FIFO_DEPTH)
     ) u_tx_fifo (
         .I_CLK          (I_CLK),
@@ -270,6 +287,7 @@ module uart_tx #(
         .I_WR_DATA      (I_TX_WR_DATA),
         .I_RD_EN        (fifo_ren),
         .O_RD_DATA      (fifo_rd_data),
+        .O_PEEK         (),
         .O_FULL         (fifo_full),
         .O_EMPTY        (fifo_empty),
         .O_ALMOST_FULL  (fifo_almost_full),
@@ -281,7 +299,7 @@ module uart_tx #(
     always @(posedge I_CLK or negedge I_RST_N) begin
         if (!I_RST_N) begin
             ctrl_phase     <= C_WAIT;
-            r_tx_data_hold <= 8'h00;
+            r_tx_data_hold <= {DATA_BITS{1'b0}};
         end
         else if (w_tx_fifo_clr) begin
             ctrl_phase <= C_WAIT;
@@ -340,17 +358,8 @@ module uart_tx #(
         else if (w_ld_frame && (state == S_IDLE)) begin
             shift_reg <= r_tx_data_hold;
         end
-        else if (w_cken && (state == S_START || state == S_DATA)) begin
+        else if (w_cken && (state == S_DATA)) begin
             shift_reg <= {1'b0, shift_reg[DATA_BITS-1:1]};
-        end
-    end
-
-    always_ff @(posedge I_CLK or negedge I_RST_N) begin
-        if (!I_RST_N) begin
-            parity_bit <= 1'b0;
-        end
-        else if (w_ld_frame) begin
-            parity_bit <= w_parity_next;
         end
     end
 
@@ -374,7 +383,13 @@ module uart_tx #(
 
     assign O_TXD                 = txd;
     assign O_TX_BUSY             = w_tx_busy;
-    assign O_TX_DONE             = w_stop_done;
+    // TX_DONE: level flag — set at stop completion, cleared at next frame load
+    always @(posedge I_CLK or negedge I_RST_N) begin
+        if (!I_RST_N)          r_tx_done <= 1'b0;
+        else if (w_ld_frame)   r_tx_done <= 1'b0;
+        else if (w_stop_done)  r_tx_done <= 1'b1;
+    end
+    assign O_TX_DONE             = r_tx_done;
     assign O_TX_IDLE             = fifo_empty & ~w_tx_busy;
     assign O_TX_FIFO_FULL        = fifo_full;
     assign O_TX_FIFO_EMPTY       = fifo_empty;

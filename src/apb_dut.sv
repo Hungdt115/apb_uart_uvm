@@ -38,6 +38,8 @@ module apb_dut (
     input  logic         M_PSLVERR,
     input  logic [31:0]  M_PRDATA,
 
+    output logic         UART_INT,
+
     // UART serial lines
     input  logic         UART_RXD,   // to uart_rx
     output logic         UART_TXD    // from uart_tx
@@ -98,9 +100,9 @@ module apb_dut (
 
     // ---- apb2reg UART-side signals ----
     logic        reg_uart_brg_wen;
-    logic [7:0]  reg_uart_txd;
+    logic [8:0]  reg_uart_txd;
     logic        reg_uart_tx_wen;
-    logic [7:0]  reg_uart_rxd;
+    logic [8:0]  reg_uart_rxd;
     logic        reg_uart_rx_ren;
 
     // Register control signals
@@ -147,13 +149,14 @@ module apb_dut (
         // UART FIFO interface
         .REG_UART_TXD    (reg_uart_txd),
         .REG_UART_TX_WEN (reg_uart_tx_wen),
-        .REG_UART_RXD     (reg_uart_rxd),
+        .REG_UART_RXD    (reg_uart_rxd),
         .REG_UART_RX_REN (reg_uart_rx_ren)
     );
 
     // ================= uart_tx (TX part of the uart_top role) =================
     logic        tx_busy;
     logic        tx_idle;
+    logic        tx_done;
     logic        tx_ovf;
     logic        tx_fifo_full;
     logic        tx_fifo_empty;
@@ -161,7 +164,7 @@ module apb_dut (
     logic [5:0]  tx_fifo_count;
 
     uart_tx #(
-        .DATA_BITS     (8),
+        .DATA_BITS     (9),
         .TX_FIFO_DEPTH (32)
     ) u_uart_tx (
         .I_CLK                  (UART_CLK),
@@ -170,23 +173,25 @@ module apb_dut (
         .I_BRG_DIV              (reg_uart_brg),
         .I_BRG_WR_EN            (reg_uart_brg_wen),
         .I_MODE                 (reg_uart_mode[3:0]),
+        .I_UART_DBITS           (reg_uart_dbits),
         .I_TX_WR_EN             (reg_uart_tx_wen),
         .I_TX_WR_DATA           (reg_uart_txd),
         .I_TX_FIFO_CLR          (reg_uart_csr[0]),   // CSR[0] = TX_FIFO_CLR
-        .O_TXD                 (UART_TXD),
-        .O_TX_BUSY             (tx_busy),
-        .O_TX_DONE             (tx_stop_done),
-        .O_TX_IDLE             (tx_idle),
-        .O_TX_FIFO_FULL        (tx_fifo_full),
-        .O_TX_FIFO_EMPTY       (tx_fifo_empty),
-        .O_TX_FIFO_ALMOST_FULL (tx_fifo_almost_full),
-        .O_TX_FIFO_COUNT       (tx_fifo_count),
-        .O_TX_OVF              (tx_ovf)
+        .O_TXD                  (UART_TXD),
+        .O_TX_BUSY              (tx_busy),
+        .O_TX_DONE              (tx_done),
+        .O_TX_IDLE              (tx_idle),
+        .O_TX_FIFO_FULL         (tx_fifo_full),
+        .O_TX_FIFO_EMPTY        (tx_fifo_empty),
+        .O_TX_FIFO_ALMOST_FULL  (tx_fifo_almost_full),
+        .O_TX_FIFO_COUNT        (tx_fifo_count),
+        .O_TX_OVF               (tx_ovf)
     );
 
     // ================= uart_rx (RX part of the uart_top role) =================
     logic        rx_busy;
     logic        rx_idle;
+    logic        rx_done;
     logic        rx_ovf;
     logic        rx_parity_err;
     logic        rx_frame_err;
@@ -214,7 +219,7 @@ module apb_dut (
     wire rx_fifo_clr_comb = reg_uart_csr[1] | w_loopback_toggle;
 
     uart_rx #(
-        .DATA_BITS     (8),
+        .DATA_BITS     (9),
         .RX_FIFO_DEPTH (32)
     ) u_uart_rx (
         .I_CLK                  (UART_CLK),
@@ -223,26 +228,24 @@ module apb_dut (
         .I_BRG_DIV              (reg_uart_brg),
         .I_BRG_WR_EN            (reg_uart_brg_wen),
         .I_MODE                 (reg_uart_mode[3:0]),
+        .I_UART_DBITS           (reg_uart_dbits),
         .I_RXD                  (uart_rx_in),
         .I_RX_RD_EN             (w_rx_fifo_ren),
         .I_RX_FIFO_CLR          (rx_fifo_clr_comb),
-        .O_RX_RD_DATA          (reg_uart_rxd),
-        .O_RX_BUSY             (rx_busy),
-        .O_RX_IDLE             (rx_idle),
-        .O_RX_FIFO_FULL        (rx_fifo_full),
-        .O_RX_FIFO_EMPTY       (rx_fifo_empty),
-        .O_RX_FIFO_ALMOST_FULL (rx_fifo_almost_full),
-        .O_RX_FIFO_COUNT       (rx_fifo_count),
-        .O_RX_OVF              (rx_ovf),
-        .O_RX_PARITY_ERR       (rx_parity_err),
-        .O_RX_FRAME_ERR        (rx_frame_err)
+        .O_RX_RD_DATA           (reg_uart_rxd),
+        .O_RX_BUSY              (rx_busy),
+        .O_RX_DONE              (rx_done),
+        .O_RX_IDLE              (rx_idle),
+        .O_RX_FIFO_FULL         (rx_fifo_full),
+        .O_RX_FIFO_EMPTY        (rx_fifo_empty),
+        .O_RX_FIFO_ALMOST_FULL  (rx_fifo_almost_full),
+        .O_RX_FIFO_COUNT        (rx_fifo_count),
+        .O_RX_OVF               (rx_ovf),
+        .O_RX_PARITY_ERR        (rx_parity_err),
+        .O_RX_FRAME_ERR         (rx_frame_err)
     );
 
     // ---- STA assembly ----
-    // TX status: [0]=TX_BUSY, [1]=TX_IDLE, [2]=TX_OVF, [8:3]=TX_FIFO_COUNT,
-    //            [9]=TX_FIFO_FULL, [10]=TX_FIFO_EMPTY, [11]=TX_FIFO_ALMOST_FULL
-    // RX status: [16]=RX_BUSY, [17]=RX_IDLE, [18]=RX_OVF, [19]=RX_PARITY_ERR, [20]=RX_FRAME_ERR,
-    //            [26:21]=RX_FIFO_COUNT, [27]=RX_FIFO_FULL, [28]=RX_FIFO_EMPTY, [29]=RX_FIFO_ALMOST_FULL
     assign reg_uart_sta = {
         2'b00,
         rx_fifo_almost_full,  // [29]
@@ -265,12 +268,10 @@ module apb_dut (
     };
 
     // ---- IF assembly ----
-    // Interrupt flags:
-    // [0]=TX_EMPTY_IF, [1]=RX_READY_IF, [2]=TX_OVF_IF, [3]=RX_OVF_IF,
-    // [4]=RX_PARITY_ERR_IF, [5]=RX_FRAME_ERR_IF, [6]=TX_ALMOST_FULL_IF, [7]=RX_ALMOST_FULL_IF
     assign reg_uart_if  = {
-        23'h000000,
-        tx_stop_done,                    // [8]
+        22'h000000,
+        rx_done,                         // [9]
+        tx_done,                         // [8]
         rx_fifo_almost_full,             // [7]
         tx_fifo_almost_full,             // [6]
         rx_frame_err,                    // [5]
@@ -280,5 +281,7 @@ module apb_dut (
         ~rx_fifo_empty,                  // [1] (RX data ready)
         (tx_fifo_empty & tx_idle)        // [0] (TX empty & idle)
     };
+
+    assign UART_INT = |reg_uart_if;
 
 endmodule
