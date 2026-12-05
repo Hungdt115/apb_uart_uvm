@@ -4,7 +4,7 @@ module: rw_reg
 version: "1.2"
 status: draft
 updated: 2026-11-22
-rtl: ../../../src/rw_reg.v
+rtl: ../../../rtl/rw_reg.v
 summary: Read/write register with an APB shadow copy and a strict 2-FF four-phase full handshake that forwards the value into the UART clock domain and acknowledges back to the APB domain when the data has landed.
 ---
 
@@ -39,7 +39,7 @@ The module also emits a **single-cycle ACK pulse** (`O_ACK`) in the `O_CLK` doma
 | **3. ACK detect** | I_CLK | `wr_ack_sync2` rises (2-FF settled) → `wr_req_apb = 0`. |
 | **4. REQ-low detect** | O_CLK | `wr_req_sync2` falls → `wr_ack_uart = 0`. Handshake idle, ready for the next write. |
 
-**Strict serialisation:** a write is accepted only when the handshake is fully idle (`wr_req_apb = 0` **and** the ACK has returned low, `wr_ack_sync2 = 0`). A write arriving while the handshake is pending is **not accepted**. With `apb_slave` in ACK mode (`p_use_ack = 1`) this is guaranteed by the APB handshake itself — `O_PREADY` waits for the register-side ACK, so the next access cannot start before the handshake completes. In counter mode (`p_use_ack = 0`), back-to-back writes to the same register that arrive before the handshake completes are blocked (see the editorial note at the end).
+**Strict serialisation:** a write is accepted only when the handshake is fully idle (`wr_req_apb = 0` **and** the ACK has returned low, `wr_ack_sync2 = 0`). A write arriving while the handshake is pending is **not accepted**. With `apb_slave` in ACK mode (`p_use_ack = 1`) this is guaranteed by the APB handshake itself — `O_PREADY` waits for the register-side ACK, so the next access cannot start before the handshake completes. In counter mode (`p_use_ack = 0`), back-to-back writes to the same register that arrive before the handshake completes are blocked.
 
 ### 2.3 Timing chart
 
@@ -156,9 +156,3 @@ When `wr_req_sync2` falls (phase 4): `wr_ack_uart` ← 0. The ACK level crosses 
 | ACK crosses 2-FF sync | I_CLK | `wr_ack_sync2` rises, `wr_req_apb = 0` (phase 3). |
 | REQ-low crosses 2-FF sync | O_CLK | `wr_req_sync2` falls, `wr_ack_uart = 0` (phase 4). |
 
----
-
-**Ghi chú biên tập:**
-- Ghi mới khi handshake đang treo **bị chặn** (strict). Với `apb_slave` mode `p_use_ack=1` điều này tự được đảm bảo (PREADY đợi `O_REG_ACK` nên access sau không thể tới sớm). Với mode `p_use_ack=0`, nếu master ghi liên tiếp cùng một thanh ghi nhanh hơn thời gian hoàn tất handshake (UART_CLK chậm), ghi thứ hai sẽ bị chặn — cần cân nhắc nếu kịch bản này xảy ra.
-- `O_ACK` là xung 1 chu kỳ `O_CLK` ngay sau chu kỳ capture (`wr_req_sync2 & ~wr_req_sync3`) — khớp quy tắc "sample `O_UART_REG` on the `O_ACK` cycle or later".
-- `apb2reg` gộp 8 xung `O_ACK` bằng toggle rồi 2-FF sync sang `PCLK` để sinh `O_REG_ACK` — cơ chế này không đổi vì `O_ACK` vẫn là xung 1 chu kỳ.

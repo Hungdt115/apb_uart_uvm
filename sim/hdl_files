@@ -1,8 +1,8 @@
-../src/uart_top.sv
-../src/apb_slave.v
-../src/uart_tx.sv
-../src/uart_rx.sv
-../src/sync_fifo.v
-../src/uart_baud_gen.v
-../src/apb2reg.v
-../src/rw_reg.v
+../rtl/uart_top.sv
+../rtl/apb_slave.v
+../rtl/uart_tx.sv
+../rtl/uart_rx.sv
+../rtl/sync_fifo.v
+../rtl/uart_baud_gen.v
+../rtl/apb2reg.v
+../rtl/rw_reg.v

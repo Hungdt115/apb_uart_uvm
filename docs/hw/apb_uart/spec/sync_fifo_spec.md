@@ -4,7 +4,7 @@ module: sync_fifo
 version: "1.0"
 status: draft
 updated: 2025-07-21
-rtl: ../../../src/sync_fifo.v
+rtl: ../../../rtl/sync_fifo.v
 summary: Parameterisable single-clock FIFO used as the TX and RX data buffer inside uart_tx and uart_rx. Supports synchronous clear, full/empty flags, and optional almost-full/almost-empty thresholds.
 ---
 
@@ -182,12 +182,4 @@ APB write ──▶ [ sync_fifo (DW=8) ] ──▶ [ baud engine ] ──▶ TXD
 - Write: `O_RD_DATA` is updated one cycle after `I_RD_EN && !O_EMPTY`.
 - If the consumer needs combinational read (same-cycle), replace the registered output with a direct `mem[rptr]` read — note that this changes the timing path.
 
----
-
-**Ghi chú biên tập:**
-- Cần xác nhận với RTL `src/sync_fifo.v`: `O_RD_DATA` là **registered** (1-cycle latency, như mô tả trên) hay **combinational** (same-cycle). Nếu combinational, sửa mục 5.2 và 7.
-- `I_CLR` là tuỳ chọn; nếu RTL không có, xoá khỏi port list và mục 5.4.
-- `O_COUNT` là tuỳ chọn; nếu không expose ra ngoài, xoá khỏi port list.
-- `ALMOST_FULL_TH` / `ALMOST_EMPTY_TH` phải là hằng số compile-time; nếu RTL cho phép cấu hình runtime qua thanh ghi, chuyển thành input port và cập nhật mục 3/4/5.3.
-- Với `uart_tx`/`uart_rx`, `DW=8`, `DEPTH` thường là 16 hoặc 32; ghi rõ trong instantiation nếu cần.
 - Nếu cần hỗ trợ **byte strobe** hoặc **parity** trong FIFO, thêm bit phụ (ví dụ `DW+1` với parity bit) — spec này giả định FIFO thuần data.

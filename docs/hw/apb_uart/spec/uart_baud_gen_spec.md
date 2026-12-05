@@ -4,7 +4,7 @@ module: uart_baud_gen
 version: "1.0"
 status: draft
 updated: 2026-11-23
-rtl: ../../../src/uart_baud_gen.v
+rtl: ../../../rtl/uart_baud_gen.v
 summary: Programmable baud-rate generator with a runtime divisor loaded from reg_uart_brg (REG_UART_BRG_WEN pulse), producing a 16x oversampling tick and a 1x bit tick. uart_tx uses tick_1x, uart_rx uses tick_16x; both run only while reg_uart_en = 1.
 ```
 ---
@@ -147,10 +147,3 @@ tick_1x   :  (xung 1 clk, sau xung tick_16x thứ 16 của mỗi bit-period)
 - `O_TICK_16X` là xung đã đăng ký: xuất hiện ở chu kỳ **sau** khi `cnt` đạt `div_val-1`.
 - `O_TICK_1X` trễ đúng 1 clk so với xung `O_TICK_16X` thứ 16 — chọn phương án "trễ 1 clk" để `tick_1x` hoàn toàn từ thanh ghi, đường timing sạch.
 
----
-
-**Ghi chú biên tập:**
-- Tần số `UART_CLK` = **50 MHz** lấy theo `top.sv` hiện tại (`#10`). Nếu đổi clock thì phải tính lại `P_DIV_RST` và bảng baud ở mục 2.
-- Reset mặc định 9600 bps → `div_val = 326 (0x0146)` — chọn theo yêu cầu; giá trị này cũng là `P_DIV_RST`.
-- Kiểu reset **bất đồng bộ** active-low theo convention của `rw_reg`/`apb_slave` trong project (spec gốc gợi ý đồng bộ — đã đổi theo quyết định).
-- `uart_tx`/`uart_rx` chưa thiết kế; mục 6 là ràng buộc tích hợp bắt buộc khi thiết kế 2 khối đó (kèm điều kiện `reg_uart_en = 1`).

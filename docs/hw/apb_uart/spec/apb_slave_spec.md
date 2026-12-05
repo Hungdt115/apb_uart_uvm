@@ -4,7 +4,7 @@ module: apb_slave
 version: "1.0"
 status: draft
 updated: 2025-07-21
-rtl: ../../../src/apb_slave.v
+rtl: ../../../rtl/apb_slave.v
 summary: Implements the APB setup/access phases with configurable wait-state counters, optional register-level ACK handshake, and PSLVERR error reporting.
 ---
 

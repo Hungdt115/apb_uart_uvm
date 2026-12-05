@@ -1,7 +1,6 @@
 # UART Receiver Core Specification
 
-**Version:** 0.1 (Architecture Draft)  
-**Status:** Proposed – Pending RTL Validation  
+**Version:** 0.1   
 **Block:** UART RX  
 **Related Block:** UART TX / UART Baud Generator / RX FIFO
 
@@ -75,7 +74,6 @@ flowchart TD
 | `FIFO_DEPTH` | RX FIFO storage capacity, if parameterized |
 | `BAUD_DIV` | Baud rate divisor, if configured internally |
 
-Parameter values and implementation method shall be confirmed from the RTL.
 
 ---
 
@@ -118,7 +116,7 @@ Parameter values and implementation method shall be confirmed from the RTL.
 
 ### 6.1 State List
 
-The RX FSM is expected to contain the following states. Actual RTL state encoding and state names must be verified.
+The RX FSM is expected to contain the following states.
 
 | State | Description |
 |---|---|
@@ -206,7 +204,6 @@ Expected functions:
 
 The receiver may use oversampling, such as 16x baud, to identify the start bit and determine the data sampling point.
 
-The exact sampling scheme, including oversampling ratio and phase reset behavior, must be confirmed from the RTL.
 
 ---
 
@@ -271,7 +268,6 @@ Expected behavior:
 
 Start detection may use a synchronizer to reduce metastability risk when sampling the asynchronous RXD input.
 
-The synchronizer implementation and start-detection filter must be verified in the RTL.
 
 ---
 
@@ -358,7 +354,6 @@ Expected logical signals:
 | `fifo_full` | FIFO full condition |
 | `rx_fifo_clr` | FIFO clear control |
 
-The exact policy for writing frames with parity or framing errors must be confirmed from RTL.
 
 ---
 
@@ -381,7 +376,6 @@ Expected status signals:
 
 Status flags shall be updated according to the RX control logic and FIFO state.
 
-Error flag clear behavior, including sticky flags and clear conditions, must be defined according to the RTL.
 
 ---
 
@@ -428,14 +422,11 @@ The RX FIFO stores completed received words for the host or downstream logic to 
 ### 9.2 Read Operation
 
 - Read enable shall be controlled by the downstream interface.
-- FIFO output behavior shall follow the actual FIFO implementation.
-- Empty FIFO read behavior shall be verified.
 
 ### 9.3 Clear Operation
 
 - FIFO clear shall reset FIFO pointers and valid occupancy information.
 - FIFO clear shall not unintentionally corrupt an active receive operation unless explicitly required.
-- Interaction between clear and simultaneous write/read must be verified.
 
 ---
 
@@ -445,13 +436,6 @@ The RX FIFO stores completed received words for the host or downstream logic to 
 
 When UART is disabled, RX operation shall follow the defined enable policy.
 
-Items to verify:
-
-- Whether RX start detection is disabled.
-- Whether an active frame is aborted or allowed to finish.
-- Whether the baud/sampling counter holds, resets, or continues running.
-- Whether FIFO operations remain available.
-- Whether status flags are preserved.
 
 ### 10.2 Reset
 
@@ -465,7 +449,6 @@ When active-low reset is asserted:
 - RX FIFO state is reset according to the FIFO reset interface.
 - Status registers return to their reset values.
 
-The actual reset values shall be documented from the RTL.
 
 ---
 
@@ -491,7 +474,6 @@ The stop bit shall be sampled at the expected stop-bit sampling point.
 
 The frame shall not be considered complete until the required stop validation and internal completion logic have finished.
 
-Exact cycle timing must be derived from the RTL sampling counter, baud enable, and FSM transitions.
 
 ---
 
@@ -583,50 +565,3 @@ Exact cycle timing must be derived from the RTL sampling counter, baud enable, a
 
 ---
 
-## 15. RTL Review Checklist
-
-- [ ] RXD synchronization is correctly implemented.
-- [ ] Start-bit detection is robust against false starts.
-- [ ] Start-bit validation occurs at the intended sample point.
-- [ ] Baud sampling timing is correct.
-- [ ] Bit counter starts and terminates at correct values.
-- [ ] Data bits are sampled in LSB-first order.
-- [ ] Shift register assembles data correctly.
-- [ ] Parity configuration matches the mode register.
-- [ ] Parity error detection is correct.
-- [ ] Stop-bit length is correct.
-- [ ] Framing error detection is correct.
-- [ ] FIFO write occurs exactly once per completed frame.
-- [ ] FIFO overflow handling is correct.
-- [ ] FIFO clear behavior is correct.
-- [ ] UART enable behavior is correct.
-- [ ] Reset values are correct.
-- [ ] FSM recovers correctly from invalid frames.
-- [ ] Consecutive frames can be received without data loss.
-
----
-
-## 16. Open Items – Pending RTL Confirmation
-
-The following details cannot be finalized without reviewing the RX RTL:
-
-1. Exact port list and signal names.
-2. FSM state names and encoding.
-3. Baud generator implementation and oversampling ratio.
-4. RXD synchronizer stages.
-5. Start-bit detection and validation logic.
-6. Sampling phase and sample point.
-7. Data counter range and terminal condition.
-8. Shift register direction and bit placement.
-9. Parity calculation and checking.
-10. Stop-bit counter and terminal condition.
-11. FIFO write timing and error-frame write policy.
-12. FIFO overflow flag behavior.
-13. FIFO clear behavior.
-14. UART disable behavior during an active frame.
-15. Error flag implementation and clear policy.
-16. Exact cycle latency from RXD start edge to FIFO write.
-
----
-
-**Document Status:** Architecture draft only. This document describes the proposed UART RX behavior and is not yet a cycle-accurate specification of the implemented RTL.

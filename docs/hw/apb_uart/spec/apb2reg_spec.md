@@ -5,7 +5,7 @@ version: "1.1"
 status: draft
 updated: 2026-11-23
 base: 0x0000_0000
-rtl: ../../../src/apb2reg.v
+rtl: ../../../rtl/apb2reg.v
 summary: Decodes the APB register word address into ten UART registers. RW registers are rw_reg slices with per-register write masks; the status (STA) and interrupt-flag (IF) registers are read-only values driven directly by uart_top and connected directly to the APB read mux (no 2-FF synchroniser).
 ---
 
@@ -313,13 +313,3 @@ uart_top ──▶ [ REG_UART_STA / REG_UART_IF / REG_UART_RXD ] ──▶ read 
 - **Caveat:** the sampling flop for these signals is the APB-side read-data register. `uart_top` must keep these signals quasi-static (registered, changing only at UART-event rate, far below PCLK) so the direct sample is reliable. This removes the formal metastability protection from this path — the design decision is documented here; restore the 2-FF stage if strict CDC compliance is required for these reads.
 - `O_REG_ERR` is address-based: a write to a read-only register (write mask = 0) is reported as a decode error on `PSLVERR`.
 
----
-
-**Ghi chú biên tập:**
-- `UART_EN` chuyển về **bit 0** (mask `0x0000_0001`), reset **0x1** (enable sẵn sau reset). Test phải ghi `EN = 0x1` thay vì `0x2` (đã cập nhật `apb_simple_test.sv`).
-- Chuyển **`DBITS`** từ thanh ghi riêng `UART_DBITS (0x20)` vào trường **`UART_CSR[10:8]`** (mask CSR mở rộng `0x7FF`); chọn số bit dữ liệu 5/6/7/8/9, mặc định 8. Port `REG_UART_DBITS[2:0]` giữ nguyên — giờ lấy từ `UART_CSR[10:8]`.
-- Reset để **chạy được ngay ở chế độ bình thường**: `UART_EN = 1`, `UART_BRG = 326` (9600 @ 50 MHz), `UART_MODE = 0` (8N1), `UART_CSR[10:8] = 0` (8 bit).
-- `UART_STA`/`UART_IF` đã chuyển từ rw (qua `rw_reg`) sang **ro** — giá trị do `uart_top` điều khiển trực tiếp trên 2 input mới `REG_UART_STA`/`REG_UART_IF` (UART domain). Đã bỏ 2 instance `rw_reg` (`u_uart_sta`, `u_uart_if`) và bỏ 2 ACK tương ứng khỏi tổ hợp write-ACK.
-- Đường đọc RO (STA/IF/RXD) **không dùng 2-FF sync** — nối trực tiếp từ output có register của `uart_top` vào read mux, ACK đọc trả về ngay khi có request (quyết định thiết kế theo yêu cầu). Điều này bỏ lớp bảo vệ metastability chính thức trên đường đọc; điều kiện an toàn thực tế là `uart_top` phải drive các tín hiệu này từ thanh ghi và chỉ thay đổi ở tốc độ sự kiện UART (quasi-static).
-- Ghi vào thanh ghi RO sẽ báo `O_REG_ERR` (mask = 0) — hành vi cố ý, khác với trước (trước đây STA/IF ghi được với mask 0x1/0x7).
-- `uart_top.sv` / wrapper / `top.sv` cần đổi hướng 2 port `REG_UART_STA`/`REG_UART_IF` từ output sang input khi tích hợp — chưa sửa trong lần này (ngoài phạm vi yêu cầu).
