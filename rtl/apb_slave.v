@@ -151,7 +151,7 @@ module apb_slave #(
   always @(posedge I_PCLK or negedge I_PRESET) begin
     if (!I_PRESET)
       r_pready <= 1'b0;
-    else if (w_penable)
+    else if (w_psel)
       r_pready <= 1'b0;    // new transfer: re-arm
     else if (w_wait_done)
       r_pready <= 1'b1;    // set once ready, then hold
