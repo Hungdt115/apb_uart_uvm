@@ -54,3 +54,5 @@ rep/
 # ===== OS =====
 .DS_Store
 Thumbs.db
+*.bkp
+.gitignore
