@@ -91,7 +91,7 @@ module rw_reg #(
             wr_req_sync3 <= wr_req_sync2;
 
             // Phase 2: REQ rising (2-FF settled) -> capture, ACK assert
-            if (wr_req_sync1 & ~wr_req_sync3) begin
+            if (wr_req_sync2 & ~wr_req_sync3) begin
                 ro_uart_reg <= ro_apb_reg;   // data stable during REQ=1
                 wr_ack_uart <= 1'b1;
             end
