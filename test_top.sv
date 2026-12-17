@@ -25,6 +25,7 @@
 //--------------------------------------------------------------------
 `include "apb_base_test.sv"
 `include "apb_simple_test.sv"
+`include "apb_loopback_test.sv"
 
 
 
