@@ -142,7 +142,8 @@ module uart_tx #(
     assign w_ld_frame = r_tx_start;
 
     // Block 2: Counter completion flags
-    assign w_data_done = (state == S_DATA) && w_cken && (bit_cnt == (w_dbits - 1'b1));
+    // bit_cnt counts the START tick as 1, so the N-th data tick has bit_cnt == w_dbits.
+    assign w_data_done = (state == S_DATA) && w_cken && (bit_cnt == w_dbits);
     assign w_stop_done = (state == S_STOP) && w_cken && (stop_cnt== stop_target);
 
     // Block 6: Start / parity / stop configuration

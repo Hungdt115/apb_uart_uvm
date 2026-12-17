@@ -96,6 +96,8 @@ module uart_rx #(
     wire                 fifo_ren;
     wire [DATA_BITS-1:0] fifo_rd_data;
     wire [DATA_BITS-1:0] fifo_peek_data;
+    // Right-aligned received word (shift_reg holds the N sampled bits left-aligned)
+    wire [DATA_BITS-1:0] w_rx_word;
     wire                 fifo_full;
     wire                 fifo_empty;
     wire                 fifo_almost_full;
@@ -140,6 +142,9 @@ module uart_rx #(
 
     // Expected parity calculated over received shift_reg
     assign w_exp_parity   = r_parity_odd ? ~(^shift_reg) : (^shift_reg);
+
+    // Right-align the N sampled bits for the runtime data width
+    assign w_rx_word      = shift_reg >> (DATA_BITS - w_dbits);
 
     // FIFO write/read strobes
     assign fifo_wen       = (state == S_PUSH);
@@ -336,7 +341,7 @@ module uart_rx #(
         .I_RST          (I_RST_N),
         .I_CLR          (w_rx_fifo_clr),
         .I_WR_EN        (fifo_wen),
-        .I_WR_DATA      (shift_reg),
+        .I_WR_DATA      (w_rx_word),
         .I_RD_EN        (fifo_ren),
         .O_RD_DATA      (fifo_rd_data),
         .O_PEEK         (fifo_peek_data),

@@ -43,6 +43,7 @@ module rw_reg #(
     reg          wr_req_sync1;
     reg          wr_req_sync2;
     reg          wr_req_sync3;
+    reg          wr_req_sync4;
     reg          wr_ack_uart;
     reg  [DW-1:0] ro_uart_reg;
 
@@ -82,6 +83,7 @@ module rw_reg #(
             wr_req_sync1 <= 1'b0;
             wr_req_sync2 <= 1'b0;
             wr_req_sync3 <= 1'b0;
+            wr_req_sync4 <= 1'b0;
             wr_ack_uart  <= 1'b0;
             ro_uart_reg  <= DAT_INI;
         end
@@ -89,6 +91,7 @@ module rw_reg #(
             wr_req_sync1 <= wr_req_apb;
             wr_req_sync2 <= wr_req_sync1;
             wr_req_sync3 <= wr_req_sync2;
+            wr_req_sync4 <= wr_req_sync3;
 
             // Phase 2: REQ rising (2-FF settled) -> capture, ACK assert
             if (wr_req_sync2 & ~wr_req_sync3) begin
@@ -105,7 +108,10 @@ module rw_reg #(
     assign O_UART_REG = ro_uart_reg;
 
     // 1-cycle O_CLK pulse in the cycle right after the capture edge:
-    // O_UART_REG already holds the new value during the O_ACK cycle
-    assign O_ACK      = wr_req_sync2 & ~wr_req_sync3;
+    // O_UART_REG already holds the new value during the O_ACK cycle.
+    // Capture happens when {sync2,sync3} = 1,0; the ACK pulse must be one
+    // cycle later ({sync3,sync4} = 1,0) so consumers sampling O_UART_REG on
+    // the O_ACK cycle see the captured (new) value, as the spec requires.
+    assign O_ACK      = wr_req_sync3 & ~wr_req_sync4;
 
 endmodule
