@@ -11,7 +11,7 @@ Idle  Start   Data bits (LSB first)   Parity    Stop   Idle
 
 - Start bit: 0, one bit period
 - Data bits: 5–9, LSB first (`UART_CSR[10:8]` DBITS; default 8)
-- Parity: none / even / odd (`UART_MODE[2:1]`)
+- Parity: none / even / odd (`UART_MODE[1]` = `PARITY_EN`, `UART_MODE[2]` = `PARITY_ODD`; odd requires both set)
 - Stop bits: 1 or 2 (`UART_MODE[0]`)
 
 Frame settings are latched when a frame starts and must remain stable during the frame.

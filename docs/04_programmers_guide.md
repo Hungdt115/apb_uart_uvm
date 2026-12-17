@@ -49,7 +49,7 @@ Notes:
 ## Flush
 
 - `UART_CSR[0] = 1` — TX flush: clears the FIFO and the sticky overflow flag; cancels a pending pop but does **not** abort a frame already on the wire.
-- `UART_CSR[1] = 1` — RX flush: clears the RX FIFO.
+- `UART_CSR[1] = 1` — RX flush: clears the RX FIFO, its sticky overflow flag and both RX error flags, and returns the receiver to idle (an active frame is aborted).
 - Both bits are w1s — they auto-clear and read back 0.
 
 ## Interrupt model

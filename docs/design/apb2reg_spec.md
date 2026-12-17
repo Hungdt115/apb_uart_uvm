@@ -2,7 +2,7 @@
 
 ## 1. Overview & Architecture
 
-`apb2reg` decodes 32-bit APB word addresses across 11 UART registers, applies 
+`apb2reg` decodes 32-bit APB word addresses across 10 UART registers, applies 
 per-register write masks, and flags unmapped accesses or writes to read-only 
 registers via `O_REG_ERR` (reported by `apb_slave` on `PSLVERR`).
 
@@ -15,8 +15,9 @@ from `PCLK` to `UART_CLK` through a strict four-phase handshake; the value is
 stable in both domains once the handshake completes.
 
 **Read-only registers** (`UART_STA`, `UART_IF`) and the RX FIFO head 
-(`UART_RXD`) are registered outputs of `uart_top` connected directly to the 
-APB read mux — no 2-FF synchroniser. Reads are answered in the same cycle as 
+(`UART_RXD`) are status outputs driven by `uart_top` (live status flags and the
+FIFO combinational head) connected directly to the APB read mux — no 2-FF
+synchroniser. Reads are answered in the same cycle as 
 the request. This is safe because `uart_top` drives these signals from 
 registers that change only at UART-event rate (far below `PCLK`), making them 
 quasi-static from the APB domain's perspective. Reading `UART_RXD` additionally 
@@ -208,7 +209,7 @@ Interrupt Enable register. Individual enables gate the corresponding flags in
 
 ### UART_IF (0x18, read-only)
 
-Interrupt Flag register. Driven directly from `uart_top` (registered, 
+Interrupt Flag register. Driven directly from `uart_top` (live status flags, 
 quasi-static). Flags are cleared via `UART_IFCLR`, not by writing this register. 
 Write raises `O_REG_ERR`.
 
@@ -257,8 +258,8 @@ pulses when the word lands, pushing it into the TX FIFO. Read raises
 
 ### UART_RXD (0x200, read-only)
 
-RX data. Returns the RX FIFO head (registered shadow in `uart_top`, direct to 
-read mux). Each read pulses `REG_UART_RX_REN` (1-cycle `UART_CLK`) to pop the 
+RX data. Returns the RX FIFO head (`O_PEEK` from `uart_rx`, combinational,
+direct to read mux). Each read pulses `REG_UART_RX_REN` (1-cycle `UART_CLK`) to pop the 
 FIFO. Write raises `O_REG_ERR`.
 
 | Bits | Field | Access | Reset | Description |
@@ -266,12 +267,13 @@ FIFO. Write raises `O_REG_ERR`.
 | 8:0 | RX_DATA | ro | 0x0 | RX FIFO head. |
 | 31:9 | — | ro | 0x0 | Reserved (reads as 0). |
 
-> **Note:** Back-to-back reads within 1 `UART_CLK` period after the pop may 
-> return the same byte (head register updates on the next `UART_CLK` edge).
+> **Note:** Back-to-back reads within the pop latency (a few `UART_CLK` cycles)
+> may return the same word: the FIFO read pointer advances once the pop pulse
+> has crossed into the UART domain.
 
 ## 4. CDC, Timing & Reset Notes
 
 * **RW writes**: Governed by `rw_reg` four-phase handshake (`rw_reg_spec.md`); `apb_slave` uses `p_use_ack = 1`.
-* **RO / RXD reads**: Combinational read mux from registered `uart_top` outputs; `O_REG_ACK` asserts in the same `PCLK` cycle as `I_REG_RD`. No 2-FF sync on `REG_UART_STA/IF/RXD` (quasi-static assumption; restore 2-FF sync if strict CDC check is required).
+* **RO / RXD reads**: Combinational read mux from `uart_top` status outputs (`UART_STA`/`UART_IF` live flags, `UART_RXD` FIFO combinational head); `O_REG_ACK` asserts in the same `PCLK` cycle as `I_REG_RD`. No 2-FF sync on `REG_UART_STA/IF/RXD` (quasi-static assumption; restore 2-FF sync if strict CDC check is required).
 * **CDC logic registers**: `r_rx_rd_toggle` and `r_ack_sync1/2` reset to `1'b0` under `PRESETN` / `RST_N`. After reset release, registers hold their reset values and accept accesses immediately.
 

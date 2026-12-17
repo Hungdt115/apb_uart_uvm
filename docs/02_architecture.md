@@ -33,10 +33,10 @@
 | S_PENABLE | IN | — | APB | — | APB enable (access phase). |
 | S_PADDR | IN | [31:0] | APB | — | APB address. |
 | S_PWDATA | IN | [31:0] | APB | — | APB write data. |
-| S_PSTRB | IN | [3:0] | APB | — | APB byte strobes; unused by the register logic. |
+| S_PSTRB | IN | [3:0] | APB | — | APB byte strobes; used by `apb_slave` to byte-filter write data. |
 | S_PPROT | IN | [2:0] | APB | — | APB protection; unused by the register logic. |
 | S_PREADY | OUT | — | APB | — | APB ready. |
-| S_PSLVERR | OUT | — | APB | — | APB slave error; asserted when the accessed address hits no register. |
+| S_PSLVERR | OUT | — | APB | — | APB slave error; asserted on an unmapped address (read or write), a read of the write-only `UART_TXD`, or a write to a read-only register. |
 | S_PRDATA | OUT | [31:0] | APB | — | APB read data. |
 
 ### UART Serial Interface
@@ -67,7 +67,7 @@ is shown in FIG01 for reference only.
 Clock-domain crossings:
 
 - **Writes (APB → UART):** each write register is an `rw_reg` slice — APB shadow copy, 4-phase CDC handshake into the UART domain; the landing pulse (`REG_UART_BRG_WEN`, `REG_UART_TX_WEN`) is a one-cycle `UART_CLK` pulse.
-- **Reads (UART → APB):** `UART_STA` / `UART_IF` / `UART_RXD` are registered outputs of `uart_top` connected **directly** to the APB read mux (no 2-FF synchroniser). `uart_top` must keep them quasi-static (UART-event rate).
+- **Reads (UART → APB):** `UART_STA` / `UART_IF` are assembled combinationally by `uart_top` from the TX/RX status registers; `UART_RXD` is the RX FIFO combinational head (`O_PEEK`). All three are connected **directly** to the APB read mux (no 2-FF synchroniser), and the read data is registered in `apb_slave` (`O_PRDATA`). `uart_top` must keep these signals quasi-static (UART-event rate).
 - **RX pop:** each APB read of `UART_RXD` issues a one-cycle `REG_UART_RX_REN` pulse in the UART domain (toggle → 2-FF sync → edge detect).
 - **Baud ticks are clock enables**, never generated clocks — all logic runs on `UART_CLK`.
 

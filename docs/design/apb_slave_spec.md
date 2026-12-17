@@ -46,9 +46,9 @@ for the whole ACCESS phase; `PREADY` rises one cycle after the register-side
 
 | Parameter | Default | Description |
 |---|---|---|
-| p_use_ack | 0 | 0: PREADY from wait-state timing; 1: PREADY from register ACK (I_REG_ACK). Configured 1'h0 in apb_dut. |
-| p_wr_wait | 4'h0 | Write wait cycles during the access phase. Configured 4'h0 in apb_dut. |
-| p_rd_wait | 4'h1 | Read wait cycles during the access phase. Configured 4'h1 in apb_dut. |
+| p_use_ack | 0 | 0: PREADY from wait-state timing; 1: PREADY from register ACK (I_REG_ACK). Configured 1'h1 in uart_top (ACK mode). |
+| p_wr_wait | 4'h0 | Write wait cycles during the access phase (used only when p_use_ack = 0). Configured 4'h0 in uart_top. |
+| p_rd_wait | 4'h1 | Read wait cycles during the access phase (used only when p_use_ack = 0). Configured 4'h1 in uart_top. |
 
 ## 6. Port List
 

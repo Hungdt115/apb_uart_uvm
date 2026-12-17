@@ -32,13 +32,13 @@ The internal logic is organised into 8 functional blocks:
 5. Runtime parity none/even/odd and stop length 1/2, latched when the start bit is accepted.
 6. Parity error and framing error flags reflect the most recent evaluation; cleared by RX flush or reset.
 7. Sticky overflow flag: set when a completed word cannot be stored in a full RX FIFO (word dropped).
-8. Registered RX FIFO head with pop on `I_RX_RD_EN`; exactly one FIFO write per frame.
+8. Combinational RX FIFO head (`O_PEEK`) with pop on `I_RX_RD_EN`; exactly one FIFO write per frame.
 9. Level-flag `O_RX_DONE` until the next start edge; `O_RX_IDLE` when the FIFO is empty and no frame is active.
 10. Asynchronous active-low reset; `I_UART_EN` gates start detection and the baud generator.
 
 ## 3. Block Diagram
 
-The `uart_rx` block position in the system is shown in [02_architecture.md](../02_architecture.md) — look for `UART_RX (u_uart_rx)`.
+The `uart_rx` instance (`u_uart_rx`) sits inside `uart_top`; the module hierarchy and port list are in [02_architecture.md](../02_architecture.md), and the system block diagram is FIG01 in [01_introduction.md](../01_introduction.md).
 
 ![uart_rx block diagram](../diagrams/export/FIG13_uart_rx_block.png)
 
@@ -106,8 +106,8 @@ All outputs are synchronous to `I_CLK` unless marked combinational.
 | PUSH | unconditional (1 cycle) | IDLE |
 
 *Debug notes:*
-- The data-complete flag requires `state == DATA` and compares the data-bit counter against the configured width N.
-- The `DATA → PARITY` transition checks the latched parity enable; `I_MODE` must be stable during the frame.
+- The data-complete flag requires `state == DATA` and compares the 0-based data-bit counter against `N-1` (`w_dbits - 1`).
+- The `DATA → PARITY` transition checks the parity enable latched at the start edge (`r_parity_en`); the RX FSM does not re-sample `I_MODE` mid-frame.
 - The stop-complete flag compares the stop counter against the latched stop target (1 or 2).
 - The PUSH state lasts exactly one cycle: FIFO write happens here.
 

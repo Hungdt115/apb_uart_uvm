@@ -38,7 +38,7 @@ The internal logic is organised into 8 functional blocks:
 
 ## 3. Block Diagram
 
-The `uart_tx` block position in the system is shown in [02_architecture.md](../02_architecture.md) — look for `UART_TX (u_uart_tx)`.
+The `uart_tx` instance (`u_uart_tx`) sits inside `uart_top`; the module hierarchy and port list are in [02_architecture.md](../02_architecture.md), and the system block diagram is FIG01 in [01_introduction.md](../01_introduction.md).
 
 ![uart_tx block diagram](../diagrams/export/FIG11_uart_tx_block.png)
 
@@ -142,11 +142,11 @@ A frame consists of one low start bit, N data bits (LSB first), an optional pari
 
 *UART frame format. The line is idle high. A frame starts with one low start bit (cycle -1), followed by N data bits (LSB first), an optional parity bit, and one or two high stop bits (cycle 8, or cycle 9 after a parity bit). The default 8N1 frame uses 8 data bits, no parity, and one stop bit.*
 
-Configuration is captured at frame load; `I_UART_DBITS`, `I_MODE` and `I_UART_EN` must remain stable while a frame is active.
+The parity bit and stop target are captured at frame load; the data width (`I_UART_DBITS`) and the parity-enable bit (`I_MODE[1]`, used for the `DATA → PARITY` decision) are decoded continuously. Keep `I_UART_DBITS`, `I_MODE` and `I_UART_EN` stable while a frame is active.
 
 ## 8. Reset and Initialization
 
-`I_RST_N` (asynchronous, active low) leaves the transmitter idle, `O_TXD` high and the FIFO empty. FSM state = IDLE, pop controller = WAIT, counters cleared, parity = 0, stop target = 1, `O_TX_DONE` = 0, `O_TX_OVF` = 0. The baud generator resets its divisor to 326.
+`I_RST_N` (asynchronous, active low) leaves the transmitter idle, `O_TXD` high and the FIFO empty. FSM state = IDLE, pop controller = WAIT, `bit_cnt` = 0, `stop_cnt` = 1, parity = 0, stop target = 1, `O_TX_DONE` = 0, `O_TX_OVF` = 0. The baud generator resets its divisor to 326.
 
 ## 9. Operation Summary
 

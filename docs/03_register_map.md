@@ -28,7 +28,7 @@ Full bit-field details live in [design/apb2reg_spec.md](design/apb2reg_spec.md);
 | Bits | Field | Access | Description |
 |---|---|---|---|
 | 0 | TX_FIFO_CLR | w1s | TX FIFO flush pulse (reads back 0) |
-| 1 | RX_FIFO_CLR | w1s | RX FIFO flush pulse (reads back 0) |
+| 1 | RX_FIFO_CLR | w1s | RX FIFO flush pulse; also clears RX error/overflow flags and resets the receiver (reads back 0) |
 | 2 | TX_EN | rw | TX enable level |
 | 3 | RX_EN | rw | RX enable level |
 | 4 | LOOPBACK_EN | rw | Route TXD to RX input; toggling flushes the RX FIFO |

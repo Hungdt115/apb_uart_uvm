@@ -7,10 +7,10 @@
 clock, no clock-domain-crossing logic is required. The FIFO uses a dual-port RAM 
 with read-first behavior, read/write pointers, and an occupancy counter.
 
-- In `uart_tx`: APB writes push bytes into the FIFO; the UART baud engine pops 
-  bytes out and shifts them onto `TXD`.
-- In `uart_rx`: the baud engine pushes received bytes into the FIFO; APB reads 
-  pop them out.
+- In `uart_tx`: APB writes push words into the FIFO; the TX pop controller pops
+  one word per frame and the baud engine times the shifter onto `TXD`.
+- In `uart_rx`: the RX FSM pushes a received word into the FIFO (in its `PUSH`
+  state); APB reads pop words out.
 
 The FIFO is parameterisable in width (`DW`) and depth (`DEPTH`, power of two), 
 and provides `FULL`, `EMPTY`, `ALMOST_FULL`, and `ALMOST_EMPTY` flags for flow 
@@ -43,7 +43,7 @@ output combinationally; `O_RD_DATA` is registered.*
 
 | Parameter | Default | Description |
 |---|---|---|
-| DW | 8 | Data width in bits. `uart_tx`/`uart_rx` use DW=8. |
+| DW | 8 | Data width in bits (parameter default). `uart_tx`/`uart_rx` instantiate DW = `DATA_BITS` = 9. |
 | DEPTH | 16 | Number of entries (must be a power of two). |
 | ALMOST_FULL_TH | DEPTH-2 | Assert `O_ALMOST_FULL` when `count >= ALMOST_FULL_TH`. |
 | ALMOST_EMPTY_TH | 2 | Assert `O_ALMOST_EMPTY` when `count <= ALMOST_EMPTY_TH`. |
@@ -84,7 +84,7 @@ output combinationally; `O_RD_DATA` is registered.*
 | O_FULL | OUT | — | I_CLK | HIGH | FIFO is full (`count == DEPTH`). |
 | O_EMPTY | OUT | — | I_CLK | HIGH | FIFO is empty (`count == 0`). |
 | O_ALMOST_FULL | OUT | — | I_CLK | HIGH | `count >= ALMOST_FULL_TH`. Use for back-pressure / TX interrupt. |
-| O_ALMOST_EMPTY | OUT | — | I_CLK | HIGH | `count <= ALMOST_EMPTY_TH`. Use for RX interrupt / refill. |
+| O_ALMOST_EMPTY | OUT | — | I_CLK | HIGH | `count <= ALMOST_EMPTY_TH`. Available for refill flow control; `uart_rx` leaves it unconnected. |
 | O_COUNT | OUT | [AW:0] | I_CLK | — | Current occupancy (0 .. DEPTH). |
 
 ## 6. Operation
@@ -157,28 +157,32 @@ coincides with a write, `O_RD_DATA` returns the newly written word directly
 
 ### 8.1 uart_tx (APB to TXD)
 
-APB writes push bytes into the FIFO. The baud engine pops a byte when it is ready 
-to start a new frame, using `O_EMPTY` to know when the FIFO is drained. 
-`O_ALMOST_FULL` can be routed to an interrupt so software stops writing before 
+APB writes push words into the FIFO. The TX pop controller pops one word per frame
+when the FIFO is non-empty, the transmitter is idle and `UART_EN` is high; the
+baud generator only supplies the bit ticks (`O_TICK_1X`). `O_ALMOST_FULL` is
+routed to the `TX_ALMOST_FULL` interrupt flag so software stops writing before
 overflow. `O_EMPTY` is also used as part of the TX idle condition.
 
 ### 8.2 uart_rx (RXD to APB)
 
-The baud engine pushes a received byte into the FIFO after the stop bit is 
-sampled. APB reads pop bytes out. `O_ALMOST_EMPTY` (or `!O_EMPTY`) drives the "RX 
-data available" interrupt. `O_FULL` indicates RX overflow: the incoming byte is 
-dropped and an overrun error flag should be set in the UART status register.
+The RX FSM pushes the completed word into the FIFO in its `PUSH` state (the FIFO
+write enable is asserted only there; one write per frame). APB reads pop words
+out. `!O_EMPTY` (FIFO not empty) drives the "RX data available" interrupt flag
+(`UART_IF[1] RX_READY`); `O_ALMOST_EMPTY` is left unconnected in `uart_rx`.
+`O_FULL` indicates RX overflow: the incoming word is dropped and the sticky
+overflow flag (`UART_STA[18] RX_OVF`) is set.
 
 ## 9. Integration Guide
 
-- **In `uart_tx`**: connect the producer side to the APB write channel; connect 
-  the consumer side to the TX baud engine.
-- **In `uart_rx`**: connect the producer side to the RX baud engine; connect the 
-  consumer side to the APB read channel.
-- **`O_PEEK`** is intended for consumers that need same-cycle data (e.g. APB 
+- **In `uart_tx`**: connect the producer side to the APB write channel; connect
+  the consumer side to the TX pop controller.
+- **In `uart_rx`**: connect the producer side to the RX FSM (`PUSH` state);
+  connect the consumer side to the APB read channel.
+- **`O_PEEK`** is intended for consumers that need same-cycle data (e.g. APB
   read-back of the RX FIFO head).
-- **`I_CLR`** is driven by the software-visible flush bits in `UART_CSR` 
-  (TX_FIFO_CLR, RX_FIFO_CLR).
+- **`I_CLR`** is driven by the TX/RX flush pulses from `UART_CSR` (`TX_FIFO_CLR`
+  = CSR[0], `RX_FIFO_CLR` = CSR[1]); in `uart_top` the RX flush is ORed with the
+  loopback-toggle auto-flush.
 
 ## 10. Glossary
 
